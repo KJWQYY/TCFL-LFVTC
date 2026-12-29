@@ -9,10 +9,12 @@ We performed our experiments on two datasets, MovieNet and MM-Douban.
 ### MovieNet
 MovieNet: https://movienet.github.io
 ### MM-Douban
+### Features
 MM-Douban: https://pan.baidu.com/s/1rFMebQoZgsFSqEd9lwToqg Code:zydh
 ### Dataset Splits
 
 We provide the dataset splits for Douban2595: https://pan.baidu.com/s/1G32-pMcHa72kt-n2N8a7qA  Code:krwm
+
 Please organize the split files as follows:
 
 ```text
@@ -26,6 +28,8 @@ TCFL-LFVTC/
 ├── ...
 └── README.md
 ```
+### Label
+We provide the labels for Douban2595:https://pan.baidu.com/s/1rELUyMWGYjKeriGeWQyAWA Code:qsmx
 
 ## Data processing
 MovieNet as an example:
