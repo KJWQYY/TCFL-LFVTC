@@ -10,6 +10,23 @@ We performed our experiments on two datasets, MovieNet and MM-Douban.
 MovieNet: https://movienet.github.io
 ### MM-Douban
 MM-Douban: https://pan.baidu.com/s/1rFMebQoZgsFSqEd9lwToqg Code:zydh
+### Dataset Splits
+
+We provide the dataset splits for Douban2595: https://pan.baidu.com/s/1G32-pMcHa72kt-n2N8a7qA  Code:krwm
+Please organize the split files as follows:
+
+```text
+TCFL-LFVTC/
+├── data/
+│   └── Douban2595/
+│       └── split/
+│           ├── train.json
+│           ├── val.json
+│           └── test.json
+├── ...
+└── README.md
+```
+
 ## Data processing
 MovieNet as an example:
 ### MovieNet
