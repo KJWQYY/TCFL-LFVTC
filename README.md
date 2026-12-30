@@ -31,18 +31,31 @@ TCFL-LFVTC/
 ### Label
 We provide the labels for Douban2595:https://pan.baidu.com/s/1rELUyMWGYjKeriGeWQyAWA Code:qsmx
 
-## Data processing
-MovieNet as an example:
-### MovieNet
+## Feature Preparation
+### Pre-extracted Features
+
+We provide the pre-extracted features for reproducibility.
+
+- MM-Douban: https://pan.baidu.com/s/1jUsNOoeTSCk5AvYoq7WVIw Code: csti
+- MovieNet: https://pan.baidu.com/s/151iKqlhaqggg5BKimokzCg Code: 9xem
+
+### Feature Extraction
+If you prefer to extract the features yourself, please follow the steps below.
+We take MovieNet as an example.
+**Step 1. Data preprocessing**
+
 ```bash
-/data/MovieNet/prepare_data.sh
+bash data/MovieNet/prepare_data.sh
 ```
+
+**Step 2. Feature extraction**
+
 ```bash
-/data/MovieNet/features/prepare_features.sh
+bash data/MovieNet/features/prepare_features.sh
 ```
 ## Model
 https://pan.baidu.com/s/1uFXaxMzmhbf3srb5MG3R1A Code:hqa8
 ## Train and Evaluate
 ```bash
-  python stage_one.py && python stage_two.py
+  bash run.sh
 ```
