@@ -37,7 +37,7 @@ We provide the labels for Douban2595:https://pan.baidu.com/s/1rELUyMWGYjKeriGeWQ
 We provide the pre-extracted features for reproducibility.
 
 - MM-Douban: https://pan.baidu.com/s/1jUsNOoeTSCk5AvYoq7WVIw Code: csti
-- MovieNet: https://pan.baidu.com/s/151iKqlhaqggg5BKimokzCg Code: 9xem
+- MovieNet: https://pan.baidu.com/s/17rZdMVMUNlxYDTc7K0s5oQ Code: ax6b
 
 ### Feature Extraction
 If you prefer to extract the features yourself, please follow the steps below.
