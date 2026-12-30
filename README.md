@@ -32,7 +32,17 @@ TCFL-LFVTC/
 ```
 ### Label
 We provide the labels for MM-Douban:https://pan.baidu.com/s/1Xh_ndijhlDGJjbT3vmRFJg Code:8xbv
+### Metadata
 
+We provide movie metadata for MM-Douban, including cast and crew IDs, ratings, synopses, and box office information.
+
+- https://pan.baidu.com/s/1KpfIBpAxsIXiF70sairntw Code: utxg
+
+### Reviews
+
+We provide filtered movie reviews for MM-Douban, indexed by IMDb ID. The reviews have been processed to reduce potentially identifying information.
+
+- https://pan.baidu.com/s/1PwHjZZvkxqRYBkWktt__LQ Code: qxiz
 ## Feature Preparation
 ### Pre-extracted Features
 
