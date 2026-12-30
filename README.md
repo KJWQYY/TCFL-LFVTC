@@ -13,7 +13,9 @@ MovieNet: https://movienet.github.io
 MM-Douban: https://pan.baidu.com/s/1rFMebQoZgsFSqEd9lwToqg Code:zydh
 ### Dataset Splits
 
-We provide the dataset splits for Douban2595: https://pan.baidu.com/s/1G32-pMcHa72kt-n2N8a7qA  Code:krwm
+We provide the official dataset splits used in our experiments on MM-Douban: https://pan.baidu.com/s/1G32-pMcHa72kt-n2N8a7qA  Code:krwm
+
+Each split file contains only the IMDb IDs of the movies assigned to the corresponding training, validation, or test set.
 
 Please organize the split files as follows:
 
