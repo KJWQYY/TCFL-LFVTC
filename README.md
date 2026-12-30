@@ -49,6 +49,24 @@ We provide the pre-extracted features for reproducibility.
 
 - MM-Douban: https://pan.baidu.com/s/1jUsNOoeTSCk5AvYoq7WVIw Code: csti
 - MovieNet: https://pan.baidu.com/s/17rZdMVMUNlxYDTc7K0s5oQ Code: ax6b
+  Please organize the extracted files as follows:
+
+```text
+TCFL-LFVTC/
+├── data/
+│   ├── MovieNet/
+│   │   ├── features/
+│   │   ├── label/
+│   │   ├── meta/
+│   │   └── split/
+│   └── Douban2595/
+│       ├── features/
+│       ├── label/
+│       ├── label_T/
+│       ├── meta/
+│       └── split/
+└── ...
+```
 
 ### Feature Extraction
 If you prefer to extract the features yourself, please follow the steps below.
