@@ -281,7 +281,7 @@ if __name__ == '__main__':
     DATA_DIR = 'G:/data/movieNet/240P/all'
 
     PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-    FEATURE_DIR = os.path.join(PROJECT_DIR, 'data', DATASET_NAME, 'features')
+    FEATURE_DIR = os.path.join(PROJECT_DIR, 'data', 'MovieNet', 'features')
     VISUAL_FOLDER = os.path.join(FEATURE_DIR, 'Visual_features')
 
     VISUAL_FEATURE_VERSION = 'ViT-L-14-336'
