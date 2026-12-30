@@ -31,7 +31,7 @@ TCFL-LFVTC/
 └── README.md
 ```
 ### Label
-We provide the labels for Douban2595:https://pan.baidu.com/s/1rELUyMWGYjKeriGeWQyAWA Code:qsmx
+We provide the labels for MM-Douban:https://pan.baidu.com/s/1Xh_ndijhlDGJjbT3vmRFJg Code:8xbv
 
 ## Feature Preparation
 ### Pre-extracted Features
