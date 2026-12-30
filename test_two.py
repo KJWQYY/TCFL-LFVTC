@@ -1,331 +1,187 @@
-import torch
-import torch.nn.functional as F
-
-import json
-import matplotlib
-from utils.tools import *
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import numpy as np
 import argparse
-import os
+import json
+from pathlib import Path
 
-#from dataloader.Douban.dataset_clip import (trailer_multimodal_features,)
+import numpy as np
+import torch
+from sklearn.metrics import (
+    average_precision_score,
+    coverage_error,
+    f1_score,
+    label_ranking_loss,
+    precision_score,
+    recall_score,
+)
+
 from dataloader.dataset_stagetwo import trailer_multimodal_features
-from sklearn.metrics import precision_score, recall_score, average_precision_score
-from sklearn.metrics import coverage_error
-from sklearn.metrics import label_ranking_loss
-FloatTensor = torch.cuda.FloatTensor if torch.cuda.is_available() else torch.FloatTensor
-LongTensor = torch.cuda.LongTensor if torch.cuda.is_available() else torch.LongTensor
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+from utils.tools import generate_positional_encoding, sigmoid, str2bool
 
 
-def sigmoid(x):
-    return 1 / (1 + np.exp(-x))
+def collect_predictions(model_path, config):
+    visual_version = config["visual_feature_version"]
+    dataset = trailer_multimodal_features(
+        phase="test",
+        data_dir=config["data_dir"],
+        feature_dir=config["feature_dir"],
+        visual_feature_dir=config["visual_feature_dir"],
+        visual_feature_file=f"{visual_version}_test.pkl" if visual_version else None,
+        cau_visual=config["cau_visual"],
+        audio_feature_dir=config["audio_feature_dir"],
+        audio_feature_file=config["audio_feature_file"],
+        cau_audio=config["cau_audio"],
+        text_feature_dir=config["text_feature_dir"],
+        text_token_file=config["text_token_file"],
+        text_feature_file=config["text_feature_file"],
+        cau_text=config["cau_text"],
+        meta_glo_file=config["meta_glo_file"],
+        meta_loc_file=config["meta_loc_file"],
+        num_classes=config["num_categories"],
+    )
+    if len(dataset) == 0:
+        raise ValueError("The test split contains no movies.")
+    loader = torch.utils.data.DataLoader(
+        dataset, batch_size=config["batch_size"], shuffle=False, num_workers=config["n_cpu"]
+    )
 
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = torch.load(model_path / "epoch-best.pkl", map_location=device).eval()
+    pe = generate_positional_encoding(
+        config["hidden_dim"], config["ori_len"] + config["cau_len"]
+    ).to(device)
+    feature_keys = (
+        "visual_feature",
+        "cau_visual_feature",
+        "VTM_visual_feature",
+        "topic_feature",
+        "VTM_topic_feature",
+    )
 
-def ranking_loss(true_labels, predictions):
-    """
-    计算排名损失（Ranking Loss）。
-
-    参数:
-    true_labels: 二进制数组，形状为 (n_samples, n_labels)，表示真实标签。
-    predictions: 实数数组，形状为 (n_samples, n_labels)，表示模型输出的标签分数。
-
-    返回:
-    ranking_loss: 排名损失的值。
-    """
-    n_samples, n_labels = true_labels.shape
-
-    # 初始化排名损失
-    total_loss = 0
-
-    # 遍历每个样本
-    for i in range(n_samples):
-        # 获取当前样本的真实标签和预测分数
-        true_i = true_labels[i]
-        pred_i = predictions[i]
-
-        # 对预测分数进行排序，获取排名
-        arg_sort_pred = np.argsort(-pred_i)  # 降序排序
-        ranks = np.argsort(arg_sort_pred)  # 获取排名
-
-        # 计算排名损失
-        for j in range(n_labels):
-            if true_i[j]:  # 如果标签是相关的
-                # 计算排名高于当前标签的所有不相关标签的数量
-                above_related = ranks[j + 1:][np.logical_not(true_i[arg_sort_pred[j + 1:]])]
-                total_loss += len(above_related)
-
-    # 归一化排名损失
-    total_related_labels = np.sum(true_labels, axis=1)
-    ranking_loss = total_loss / np.sum(total_related_labels)
-
-    return ranking_loss
-
-
-def coverage(true_labels, pred_scores):
-    """
-    计算Coverage指标。
-
-    参数:
-    true_labels: 二进制数组，形状为 (n_samples, n_labels)，表示真实标签。
-    pred_scores: 实数数组，形状为 (n_samples, n_labels)，表示模型输出的标签分数。
-
-    返回:
-    coverage: Coverage指标的值。
-    """
-    n_samples, n_labels = true_labels.shape
-    total_coverage = 0
-
-    # 遍历每个实例
-    for i in range(n_samples):
-        # 获取真实标签和预测分数
-        true_i = true_labels[i]
-        pred_score_i = pred_scores[i]
-
-        # 对预测分数进行降序排序，并获取排名
-        sorted_indices = np.argsort(pred_score_i)[::-1]  # 从高到低排序
-
-        # 找到覆盖所有真实相关标签所需的最小标签数量
-        covered_labels = 0
-        for rank, idx in enumerate(sorted_indices):
-            if true_i[idx]:
-                covered_labels += 1
-                # 更新Coverage，取当前实例的最大覆盖排名
-                if covered_labels == np.sum(true_i):
-                    total_coverage += rank + 1  # rank从0开始，所以需要+1
-                    break
-
-    # 计算平均Coverage
-    coverage = total_coverage / n_samples
-
-    return coverage
-
-dataloader_dict = {
-    "trailer_multimodal_features": trailer_multimodal_features,
-}
-#+++++++++++++++++++++++++++++++++++++
-def binary_precision_recall_curve(y_score, y_true):
-    """Calculate the binary precision recall curve at step thresholds.
-
-    Args:
-        y_score (np.ndarray): Prediction scores for each class.
-            Shape should be (num_classes, ).
-        y_true (np.ndarray): Ground truth many-hot vector.
-            Shape should be (num_classes, ).
-
-    Returns:
-        precision (np.ndarray): The precision of different thresholds.
-        recall (np.ndarray): The recall of different thresholds.
-        thresholds (np.ndarray): Different thresholds at which precision and
-            recall are tested.
-    """
-    assert isinstance(y_score, np.ndarray)
-    assert isinstance(y_true, np.ndarray)
-    assert y_score.shape == y_true.shape
-
-    # make y_true a boolean vector
-    y_true = (y_true == 1)
-    # sort scores and corresponding truth values
-    desc_score_indices = np.argsort(y_score, kind='mergesort')[::-1]
-    y_score = y_score[desc_score_indices]
-    y_true = y_true[desc_score_indices]
-    # There may be ties in values, therefore find the `distinct_value_inds`
-    distinct_value_inds = np.where(np.diff(y_score))[0]
-    threshold_inds = np.r_[distinct_value_inds, y_true.size - 1]
-    # accumulate the true positives with decreasing threshold
-    tps = np.cumsum(y_true)[threshold_inds]
-    fps = 1 + threshold_inds - tps
-    thresholds = y_score[threshold_inds]
-
-    precision = tps / (tps + fps)
-    precision[np.isnan(precision)] = 0
-    recall = tps / tps[-1]
-    # stop when full recall attained
-    # and reverse the outputs so recall is decreasing
-    last_ind = tps.searchsorted(tps[-1])
-    sl = slice(last_ind, None, -1)
-
-    return np.r_[precision[sl], 1], np.r_[recall[sl], 0], thresholds[sl]
-def mean_average_precision(scores, labels):
-    """Mean average precision for multi-label recognition.
-
-    Args:
-        scores (list[np.ndarray]): Prediction scores of different classes for
-            each sample.
-        labels (list[np.ndarray]): Ground truth many-hot vector for each
-            sample.
-
-    Returns:
-        np.float64: The mean average precision.
-    """
-    results = []
-    scores = np.stack(scores).T
-    labels = np.stack(labels).T
-
-    for score, label in zip(scores, labels):
-        precision, recall, _ = binary_precision_recall_curve(score, label)
-        ap = -np.sum(np.diff(recall) * np.array(precision)[:-1])
-        results.append(ap)
-    results = [x for x in results if not np.isnan(x)]
-    if results == []:
-        return np.nan
-    return np.mean(results)
-#++++++++++++++++++++++++++++++++++++++++++++++++++
-def test(args, config):
-    dataloader = dataloader_dict[args.dataloader_name]
-
-    testdata = dataloader(phase='test',
-                          data_dir=config['data_dir'],
-                          feature_dir=config['feature_dir'],
-                          visual_feature_dir=config['visual_feature_dir'],
-                          visual_feature_file=config['visual_feature_version'] + "_test.pkl" if config[
-                              'visual_feature_version'] else None,
-                          cau_visual=config['cau_visual'],
-                          audio_feature_dir=config['audio_feature_dir'],
-                          audio_feature_file=config['audio_feature_file'],
-                          cau_audio=config['cau_audio'],
-                          text_feature_dir=config['text_feature_dir'],
-                          text_token_file=config['text_token_file'],
-                          text_feature_file=config['text_feature_file'],
-                          cau_text=config['cau_text'],
-                          meta_glo_file=config['meta_glo_file'],
-                          meta_loc_file=config['meta_loc_file'],
-                          num_classes=config["num_categories"],
-                          )
-
-    test_loader = torch.utils.data.DataLoader(testdata, batch_size=config['batch_size'], shuffle=False,
-                                              num_workers=config['n_cpu'])
-    model = torch.load(os.path.join(args.model_path, "epoch-best.pkl"))
-    return_predictions = []
-    return_labels = []
-
+    ids = []
+    logit_batches = []
+    label_batches = []
     with torch.no_grad():
-        model.eval()  # model.eavl() fix the BN and Dropout
-        test_loss = 0
-        for batch_idx, sample in enumerate(test_loader):
-            movie_id, label = sample['movie_id'],sample['label_onehot']
-            f_one = {}
-            f_one['visual_feature'] = sample['visual_feature'].to(device).type(FloatTensor)
-            # f_one['text_feature'] = sample['text_feature'].to(device).type(FloatTensor)
-            # f_one['audio_feature'] = sample['audio_feature'].to(device).type(FloatTensor)
-            f_one['cau_visual_feature'] = sample['cau_visual_feature'].to(device).type(FloatTensor)
-            f_one['VTM_visual_feature'] = sample['VTM_visual_feature'].to(device).type(FloatTensor)
-            f_one['topic_feature'] = sample['topic_feature'].to(device).type(FloatTensor)
-            f_one['VTM_topic_feature'] = sample['VTM_topic_feature'].to(device).type(FloatTensor)
-            label = label.type(LongTensor)
+        for sample in loader:
+            features = {
+                key: sample[key].to(device=device, dtype=torch.float32) for key in feature_keys
+            }
+            type_index = torch.cat((
+                torch.zeros(features["visual_feature"].shape[-1], dtype=torch.long, device=device),
+                torch.ones(features["cau_visual_feature"].shape[-1], dtype=torch.long, device=device),
+            ))
+            output = model(features, type_index, pe, config["lambda_f"], config["lambda_m"])
+            ids.extend(sample["movie_id"])
+            logit_batches.append(output.detach().cpu())
+            label_batches.append(sample["label_onehot"].to(dtype=torch.long, device="cpu"))
 
-            type_index = torch.cat((torch.zeros(f_one['visual_feature'].shape[-1], dtype=torch.int64),
-                                    torch.ones(f_one['cau_visual_feature'].shape[-1], dtype=torch.int64)), dim=0).to(device)
-            pe = generate_positional_encoding(args.hidden_dim, args.ori_len + args.cau_len).to(device)
-            #output = model(f_one, type_index, pe, args.lambda_f)
-            output = model(f_one, type_index, pe, args.lambda_f, args.lambda_m)
-            test_loss += F.binary_cross_entropy_with_logits(output, label.float())
-            predicted = output.data
-            predicted_np = predicted.cpu().numpy()
-            label_np = label.cpu().numpy()
-
-            return_predictions.append(predicted_np)
-            return_labels.append(label_np)
-
-    return np.concatenate(return_predictions), np.concatenate(return_labels)
-
-def test_main(args):
-    config_file = os.path.join(args.model_path, "train_info.json")
-    with open(config_file, 'r') as f:
-        config = json.load(f)
-
-    outputs, labels = test(args, config)
-    outputs_sigmoid = sigmoid(outputs)
-    print("outputs shape:", outputs.shape, labels.shape)
-    average_choice = ['micro', 'samples', 'weighted', 'macro']
-    r = 0.5
-    mAP = {}
-    precision = {}
-    recall = {}
-    for i in range(4):
-        #mAP['+++++++++'] = mean_average_precision(labels, outputs_sigmoid)
-
-        mAP[average_choice[i]] = average_precision_score(labels[:, :], outputs_sigmoid[:, :], average=average_choice[i])
-        precision[average_choice[i]] = precision_score(labels, outputs_sigmoid >= r, average=average_choice[i])
-        recall[average_choice[i]] = recall_score(labels, outputs_sigmoid >= r, average=average_choice[i])
-    #print("+++++++++: ", recall['+++++++++'])
-    coverageloss = coverage_error(labels, outputs_sigmoid)
-    rl = label_ranking_loss(labels, outputs_sigmoid)
-    print("recall-macro: ", recall['macro'])
-    print("precision-macro: ", precision['macro'])
-    print("mAP-macro: ", mAP['macro'])
-
-    print("recall-micro: ", recall['micro'])
-    print("precision-micro: ", precision['micro'])
-    print("mAP-micro: ", mAP['micro'])
-    print("coverage: ", coverageloss)
-    print("ranking_loss: ", rl)
-
-    # curve_precision, curve_recall, curve_thresholds = precision_recall_curve(labels, outputs_sigmoid)
-
-    """ calculate precision and recall for each category outputs@0.5"""
-    outputs_prediction = outputs_sigmoid >= 0.5
-
-    precisions = {}
-    recalls = {}
-    for j in range(outputs.shape[1]):
-        ptotal = 0
-        pcorrect = 0
-        rtotal = 0
-        rcorrect = 0
-        for i in range(outputs.shape[0]):
-            if outputs_prediction[i][j]:
-                ptotal += 1
-                if labels[i][j]:
-                    pcorrect += 1
-
-            if labels[i][j]:
-                rtotal += 1
-                if outputs_prediction[i][j]:
-                    rcorrect += 1
-
-        # assert rtotal!=0
-        # assert ptotal!=0
-        # print(pcorrect/ptotal)
-        precisions[j] = -0.01 if ptotal == 0 else pcorrect / ptotal
-        recalls[j] = -0.01 if rtotal == 0 else rcorrect / rtotal
-
-    # with open(os.path.join(config['data_dir'], "vocab/vocab_genres21.json"), "r") as f:
-    #     vocab_genre21 = json.load(f)
-    #
-    # plt.figure()
-    # plt.bar(vocab_genre21.keys(), precisions.values())
-    # plt.xticks(rotation=65)
-    # plt.title('precisions')
-    # if args.save_results:
-    #     plt.savefig(os.path.join(args.model_path, "precision_percategory.png"), bbox_inches='tight')
-    #
-    # plt.figure()
-    # plt.bar(vocab_genre21.keys(), recalls.values())
-    # plt.xticks(rotation=65)
-    # plt.title('recalls')
-    # if args.save_results:
-    #     plt.savefig(os.path.join(args.model_path, "recall_percategory.png"), bbox_inches='tight')
-
-    if args.save_results:
-        test_results = {}
-        test_results['best epoch'] = config['best_epoch']
-        test_results['mAP'] = mAP
-        test_results['precision'] = precision
-        test_results['recall'] = recall
-        test_results['precision per genre'] = precisions
-        test_results['recall per genre'] = recalls
-        with open(os.path.join(args.model_path, 'testing_results.json'), 'w') as ft:
-            json.dump(test_results, ft, indent=2)
+    logits = torch.cat(logit_batches, dim=0)
+    labels = torch.cat(label_batches, dim=0)
+    expected_shape = (len(dataset), config["num_categories"])
+    if logits.shape != expected_shape or labels.shape != expected_shape:
+        raise ValueError(f"Expected prediction and label matrices with shape {expected_shape}.")
+    if len(ids) != len(dataset) or len(ids) != len(set(ids)):
+        raise ValueError("Expected one distinct movie ID per row of the test predictions.")
+    return ids, logits, labels
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--model_path', type=str, default='logs/trailer_clip', help='path to trained model')
-    parser.add_argument('--dataloader_name', type=str, default="trailer_clipfeat", help="specify a dataloader")
-    parser.add_argument('--save_results', type=bool, default=True, help='dump test results in a json file')
+def save_predictions(path, payload):
+    # Exclusive creation prevents concurrent evaluations from replacing a saved result.
+    stream = path.open("xb")
+    try:
+        with stream:
+            torch.save(payload, stream)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def evaluate(scores, labels, best_epoch):
+    predicted = scores >= 0.1
+    averages = ("micro", "samples", "weighted", "macro")
+    mAP = {
+        mode: float(average_precision_score(labels, scores, average=mode)) for mode in averages
+    }
+    precision = {
+        mode: float(precision_score(labels, predicted, average=mode, zero_division=0))
+        for mode in averages
+    }
+    recall = {
+        mode: float(recall_score(labels, predicted, average=mode, zero_division=0))
+        for mode in averages
+    }
+    macro_f1 = float(f1_score(labels, predicted, average="macro", zero_division=0))
+
+    print("outputs shape:", scores.shape, labels.shape)
+    for mode in ("macro", "micro"):
+        print(f"recall-{mode}: {recall[mode]}")
+        print(f"precision-{mode}: {precision[mode]}")
+        print(f"mAP-{mode}: {mAP[mode]}")
+    print("Macro-F1:", macro_f1)
+    print("coverage:", coverage_error(labels, scores))
+    print("ranking_loss:", label_ranking_loss(labels, scores))
+
+    per_genre_predictions = scores >= 0.15
+    positive_labels = labels.astype(bool)
+    correct = np.count_nonzero(per_genre_predictions & positive_labels, axis=0)
+    predicted_counts = np.count_nonzero(per_genre_predictions, axis=0)
+    label_counts = np.count_nonzero(positive_labels, axis=0)
+    return {
+        "best epoch": best_epoch,
+        "mAP": mAP,
+        "precision": precision,
+        "recall": recall,
+        "macro_f1": macro_f1,
+        "precision per genre": {
+            i: float(correct[i] / count) if count else -0.01
+            for i, count in enumerate(predicted_counts)
+        },
+        "recall per genre": {
+            i: float(correct[i] / count) if count else -0.01
+            for i, count in enumerate(label_counts)
+        },
+    }
+
+
+def test_main(model_path, *, seed=None, save_results=True):
+    model_path = Path(model_path)
+    with (model_path / "train_info.json").open(encoding="utf-8") as stream:
+        config = json.load(stream)
+
+    recorded_seed = config.get("seed")
+    if recorded_seed is None and seed is None:
+        raise ValueError("This checkpoint has no recorded training seed. Pass --seed to identify it.")
+    run_seed = int(recorded_seed) if recorded_seed is not None else seed
+    if seed is not None and seed != run_seed:
+        raise ValueError(f"Requested seed {seed} does not match the training seed {run_seed}.")
+
+    prediction_path = model_path / "test_predictions.pt"
+    if prediction_path.exists():
+        raise FileExistsError(f"Predictions already exist at {prediction_path}.")
+
+    ids, logits, labels = collect_predictions(model_path, config)
+    scores = sigmoid(logits.numpy())
+    save_predictions(prediction_path, {
+        "ids": ids,
+        "pre": logits,
+        "scores": torch.from_numpy(scores),
+        "labels": labels,
+        "label_indices": list(range(labels.shape[1])),
+        "model_name": config.get("model_name", model_path.name),
+        "seed": run_seed,
+        "split": "test",
+        "best_epoch": config.get("best_epoch"),
+    })
+    print(f"Saved predictions for {len(ids)} movies to {prediction_path}")
+
+    results = evaluate(scores, labels.numpy(), config.get("best_epoch"))
+    if save_results:
+        with (model_path / "testing_results.json").open("w", encoding="utf-8") as stream:
+            json.dump(results, stream, indent=2)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model_path", type=Path, required=True, help="Directory with the trained checkpoint.")
+    parser.add_argument("--seed", type=int, help="Training seed for older checkpoints that did not record it.")
+    parser.add_argument("--save_results", type=str2bool, default=True, help="Write the aggregate metrics JSON.")
     args = parser.parse_args()
-    print(args)
-    test_main(args)
+    test_main(args.model_path, seed=args.seed, save_results=args.save_results)
