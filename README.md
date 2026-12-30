@@ -9,9 +9,8 @@ We performed our experiments on two datasets, MovieNet and MM-Douban.
 ### MovieNet
 MovieNet: The original MovieNet dataset is available at https://movienet.github.io/.
 ### MM-Douban
-### Features
-MM-Douban: https://pan.baidu.com/s/1rFMebQoZgsFSqEd9lwToqg Code:zydh
-### Dataset Splits
+
+#### Dataset Splits
 
 We provide the official dataset splits used in our experiments on MM-Douban: https://pan.baidu.com/s/1G32-pMcHa72kt-n2N8a7qA  Code:krwm
 
@@ -30,15 +29,15 @@ TCFL-LFVTC/
 ├── ...
 └── README.md
 ```
-### Label
+#### Label
 We provide the labels for MM-Douban:https://pan.baidu.com/s/1Xh_ndijhlDGJjbT3vmRFJg Code:8xbv
-### Metadata
+#### Metadata
 
 We provide movie metadata for MM-Douban, including cast and crew IDs, ratings, synopses, and box office information.
 
 - https://pan.baidu.com/s/1KpfIBpAxsIXiF70sairntw Code: utxg
 
-### Reviews
+#### Reviews
 
 We provide filtered movie reviews for MM-Douban, indexed by IMDb ID. The reviews have been processed to reduce potentially identifying information.
 
