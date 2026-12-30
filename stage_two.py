@@ -1,6 +1,8 @@
 import os
 import argparse
+import random
 
+import numpy as np
 import torch
 
 from utils.tools import *
@@ -18,6 +20,10 @@ import math
 def train(epoch, args):
     model.train()
     for batch_idx, sample in enumerate(train_loader):
+        #print(batch_idx)
+        if batch_idx == 72:
+            print('1111')
+            #input()
         movie_id, label = sample['movie_id'],sample['label_onehot']
         f_one= {}
         f_one['visual_feature'] = sample['visual_feature'].to(device).type(FloatTensor)
@@ -88,8 +94,17 @@ def val(args):
     return labels_np, output.data, val_loss, mAP
 def main(args):
     global BCE_criterion, train_loader, val_loader, model, optimizer
-    log_name = os.path.join("logs", args.model_name)
-    os.makedirs(log_name, exist_ok=True)
+    args.seed = 3517
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+    log_name = os.path.join(PROJECT_DIR, "logs", args.model_name, f"seed_{args.seed}")
+    os.makedirs(log_name, exist_ok=False)
 
     traindata = trailer_multimodal_features(phase='train',
                                             data_dir=args.data_dir,
@@ -164,33 +179,21 @@ def main(args):
         json.dump(results, f, indent=2)
 
     if args.include_test:
+        from test import test_main
 
-        from test_two import test_main
-    class test_ap(object):
-        def __init__(self, args):
-            self.model_path = log_name
-            self.save_results = True
-            self.dataloader_name = "trailer_multimodal_features"
-            self.ori_len = args.ori_len
-            self.cau_len = args.cau_len
-            self.hidden_dim = args.hidden_dim
-            self.lambda_f = args.lambda_f
-            self.lambda_m = args.lambda_m
-
-    test_args = test_ap(args)
-    test_main(test_args)
+        test_main(log_name)
 
 
 
 
 if __name__ == '__main__':
-
     #DATASET
     DATASET_NAME = 'MovieNet1100'
     #DATA_DIR = 'G:/data/MovieNet1100/shot_frame'
     DATA_DIR = 'G:/data/movieNet/240P/all'
-    FEATURE_DIR = os.path.join('data', DATASET_NAME, 'features')
-    VISUAL_FOLDER = os.path.join(FEATURE_DIR, 'Visual_features_L')
+    PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+    FEATURE_DIR = os.path.join(PROJECT_DIR, 'data', DATASET_NAME, 'features')
+    VISUAL_FOLDER = os.path.join(FEATURE_DIR, 'Visual_features')
     VISUAL_FEATURE_VERSION = 'ViT-L-14-336'
     #VISUAL_FEATURE_VERSION = 'TG'
     #VISUAL_FEATURE_VERSION = None
@@ -234,7 +237,8 @@ if __name__ == '__main__':
     parser.add_argument('--meta_glo_file', type=str,default=META_GLO_FILE)
     parser.add_argument('--meta_loc_file', type=str,default=META_LOC_FILE)
 
-    parser.add_argument('--model_name', type=str, default='trailer_visual_audio_text', help='model name')
+    parser.add_argument('--model_name', type=str, default='trailer_visual_audio_text_token_aft_v3_attdrop05_ptemb05_dim4', help='model name')
+    parser.add_argument('--seed', type=int, default=3517, help='random seed for this training run')
     parser.add_argument('--n_cpu', type=int, default=8, help='number of cpu threads to use during batch generation')
 
     parser.add_argument('--input_dim', type=int, default=2048)
@@ -244,10 +248,10 @@ if __name__ == '__main__':
     parser.add_argument('--shot_num', type=int, default=5)
 
     parser.add_argument('--num_categories', type=int, default=num_category[DATASET_NAME], help='n um_categories')
-    parser.add_argument('--num_epoch', type=int, default=0, help='number of epochs of training')
+    parser.add_argument('--num_epoch', type=int, default=6, help='number of epochs of training')
     parser.add_argument('--batch_size', type=int, default=128, help='size of the batches')
 
-    parser.add_argument('--hidden_dim', type=int, default=1, help='dimensionality of hidden feature')
+    parser.add_argument('--hidden_dim', type=int, default=4, help='dimensionality of hidden feature')
     parser.add_argument('--num_layers', type=int, default=1, help='num_layers')
     parser.add_argument('--num_heads', type=int, default=1, help='num_heads')
     parser.add_argument('--meta_num', type=int, default=13394, help='meta_num')
