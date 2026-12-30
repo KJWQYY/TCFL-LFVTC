@@ -102,7 +102,8 @@ def main(args):
             #loss_t_i = sim_loss(visual_feature, W_t)
             #cacu sim
 
-            loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) + 0.8 * loss_t_i
+
+            loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) +  0.8 * loss_t_i
             # loss = loss_fac_M1 + 0.2*(loss_fac_M2_ori + loss_fac_M2_aug)
 
 
@@ -173,7 +174,7 @@ def main(args):
                 loss_t_i = topic_sim_loss(visual_feature, topic_feature, tpoic_w)
                 #loss_t_i = sim_loss(visual_feature, W_t)
 
-                loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) + 0.8 * loss_t_i
+                loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) +  0.8 * loss_t_i
                 #loss = loss_fac_M1 + 0.2 * (loss_fac_M2_ori + loss_fac_M2_aug)
                 total_loss += loss.item()
                 if epoch + 1 == args.num_epoch:
@@ -237,7 +238,7 @@ def main(args):
                 loss_t_i = topic_sim_loss(visual_feature, topic_feature, tpoic_w)
                 #loss_t_i = sim_loss(visual_feature, W_t)
 
-                loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) + 0.8 * loss_t_i
+                loss = 0.5 * loss_fac_M1 + 0.5*(1 * loss_fac_M2_ori + 1 * loss_fac_M2_aug) +  0.8 * loss_t_i
                 total_loss += loss.item()
                 if epoch + 1 == args.num_epoch:
                     save_visual_feature = visual_feature.detach()
@@ -264,8 +265,8 @@ def main(args):
             val_loss = total_loss / len(val_loader)
             print(f"Epoch {epoch + 1}: Test Loss: {val_loss}")
 
-    save_W_t_path = os.path.join('./data/MovieNet1100/features/Topic_features', 'w_topic_BERTopic.pkl')
-    #save_W_t_path = 'G:\\second work\\code\\sec-5-25-/data/Douban2595/features/Topic_features/w_topic_BERTopic.pkl'
+    os.makedirs(args.text_feature_dir, exist_ok=True)
+    save_W_t_path = os.path.join(args.text_feature_dir, 'w_topic_BERTopic.pkl')
     with open(save_W_t_path, "wb") as handle:
         pkl.dump(ori_w_t_dic, handle, protocol=pkl.HIGHEST_PROTOCOL)
 if __name__ == '__main__':
@@ -279,8 +280,9 @@ if __name__ == '__main__':
     DATASET_NAME = 'MovieNet1100'
     DATA_DIR = 'G:/data/movieNet/240P/all'
 
-    FEATURE_DIR = os.path.join('data', DATASET_NAME, 'features')
-    VISUAL_FOLDER = os.path.join(FEATURE_DIR, 'Visual_features_L')
+    PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+    FEATURE_DIR = os.path.join(PROJECT_DIR, 'data', DATASET_NAME, 'features')
+    VISUAL_FOLDER = os.path.join(FEATURE_DIR, 'Visual_features')
 
     VISUAL_FEATURE_VERSION = 'ViT-L-14-336'
     # AUDIO_FOLDER = os.path.join(FEATURE_DIR, 'Audio_features')
@@ -304,7 +306,7 @@ if __name__ == '__main__':
     parser.add_argument('--visual_feature_version', type=str, default="ViT-L-14-336")
     parser.add_argument('--cau_visual', type=str2bool, default=False)
 
-    parser.add_argument('--text_feature_dir', type=str, default=None)
+    parser.add_argument('--text_feature_dir', type=str, default=TEXT_FOLDER)
     parser.add_argument('--text_feature_file', type=str, default=TEXT_FEATURE_FILE)
     parser.add_argument('--cau_text', type=str2bool, default=False)
 
@@ -318,14 +320,17 @@ if __name__ == '__main__':
     parser.add_argument('--shot_num', type=int, default=8)
 
     parser.add_argument('--num_categories', type=int, default=num_category[DATASET_NAME], help='num_categories')
-    parser.add_argument('--num_epoch', type=int, default=7, help='number of epochs of training')
-
+    parser.add_argument('--num_epoch', type=int, default=36, help='number of epochs of training')
+    #5
+    #small 2
+    #big 10
     parser.add_argument('--batch_size', type=int, default=512, help='size of the batches')
     parser.add_argument('--lr', type=float, default=1e-3, help='learning rate')
     parser.add_argument('--factorization_lambda', type=float, default=0.8, help='lambda of factorization_loss')
     args = parser.parse_args()
+    print(args)
     main(args)
-
+    #+++++++++++++++++++++++++++++++
 
 
 
