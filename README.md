@@ -7,7 +7,7 @@ pip install -r requirements.txt
 ## Datasets
 We performed our experiments on two datasets, MovieNet and MM-Douban. 
 ### MovieNet
-MovieNet: https://movienet.github.io
+The original MovieNet dataset is available at https://movienet.github.io/.
 ### MM-Douban
 ### Features
 MM-Douban: https://pan.baidu.com/s/1rFMebQoZgsFSqEd9lwToqg Code:zydh
